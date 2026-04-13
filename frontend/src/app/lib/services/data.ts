@@ -198,3 +198,6 @@ export const mockAddresses = [
   '45 Pink Boulevard, Mombasa, Kenya',
   '789 Blossom Street, Kisumu, Kenya',
 ];
+
+// Export products array with alias for backward compatibility
+export const products = seedProducts;

@@ -23,6 +23,9 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     role VARCHAR(20) CHECK (role IN ('admin', 'staff', 'customer')) NOT NULL DEFAULT 'customer',
     is_active BOOLEAN DEFAULT TRUE,
+    email_verified BOOLEAN DEFAULT FALSE,
+    email_verification_token VARCHAR(255),
+    email_verification_token_expires TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -32,12 +35,17 @@ CREATE TABLE addresses (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES users(id) ON DELETE CASCADE NOT NULL,
     label VARCHAR(100) NOT NULL,
-    address TEXT NOT NULL,
+    area VARCHAR(100) NOT NULL DEFAULT 'Select Area',
+    street_address TEXT NOT NULL,
+    landmark VARCHAR(200),
     phone VARCHAR(20),
     is_default BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Index for area-based queries
+CREATE INDEX idx_addresses_area ON addresses(area);
 
 -- Products Table
 CREATE TABLE products (
@@ -152,6 +160,7 @@ CREATE TABLE inventory_logs (
 -- Create indexes for better performance
 CREATE INDEX idx_users_email ON users(email);
 CREATE INDEX idx_users_role ON users(role);
+CREATE INDEX idx_users_verification_token ON users(email_verification_token);
 CREATE INDEX idx_products_type ON products(type);
 CREATE INDEX idx_products_featured ON products(featured);
 CREATE INDEX idx_products_new_arrival ON products(new_arrival);

@@ -1,12 +1,13 @@
-import { useParams, Link } from 'react-router';
-import { useCart } from '../CartContext';
+import { useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useStore } from '../providers/StoreProvider';
 import { Package, Truck, CheckCircle, Clock } from 'lucide-react';
 
 export function OrderTracking() {
   const { orderId } = useParams();
-  const { orders } = useCart();
+  const { orders } = useStore();
 
-  const order = orders.find(o => o.id === orderId);
+  const order = orders.find((o: any) => o.id === orderId);
 
   if (!order) {
     return (
@@ -132,7 +133,7 @@ export function OrderTracking() {
           </div>
 
           <div className="space-y-4">
-            {order.items.map((item, index) => (
+            {order.items.map((item: any, index: number) => (
               <div
                 key={`${item.product.id}-${item.color}-${item.size}-${index}`}
                 className="flex gap-4 p-4 bg-[#FFF5F9] rounded-xl"

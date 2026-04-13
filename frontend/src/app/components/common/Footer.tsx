@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import { Heart, Mail, Phone, MapPin, Instagram, Facebook, Twitter } from 'lucide-react';
 
 export function Footer() {

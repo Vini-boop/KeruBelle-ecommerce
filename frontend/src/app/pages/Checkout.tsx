@@ -1,23 +1,49 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useCart } from '../CartContext';
-import { Order } from '../types';
-import { Check, CreditCard, Smartphone } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useCart } from '../providers/CartProvider';
+import { useStore } from '../providers/StoreProvider';
+import { Check, CreditCard, Smartphone, MapPin, Info } from 'lucide-react';
 import { toast } from 'sonner';
 
-const DELIVERY_COST = 15;
+// Eldoret Areas for free delivery
+const ELDORET_AREAS = [
+  'Select Area',
+  'Huduma Centre',
+  'Town Centre',
+  'Kambi Sam',
+  'Huruma',
+  'Kapsoya',
+  'Moi University',
+  'Chepkoilel',
+  'Stadium',
+  'Maili Nne',
+  'Kapsabet Road',
+  'Uganda Road',
+  'Jamhuri Park',
+  'Central Market',
+  'Railways',
+  'Pioneer',
+  'Eldoret West',
+  'Langas',
+  'Pipeline',
+  'Kiminini',
+  'Other (Outside Eldoret)'
+];
+
+const DELIVERY_COST_OUTSIDE_ELDORET = 15;
 
 export function Checkout() {
-  const { cart, getCartTotal, clearCart, addOrder } = useCart();
+  const { cart, getCartTotal, clearCart } = useCart();
+  const { createOrder } = useStore();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
     phone: '',
-    address: '',
-    city: '',
-    zipCode: '',
+    area: 'Select Area', // Eldoret area dropdown
+    streetAddress: '', // Specific location within area
+    landmark: '', // Optional landmark
   });
 
   const [paymentMethod, setPaymentMethod] = useState<'card' | 'mpesa'>('card');
@@ -28,15 +54,28 @@ export function Checkout() {
   });
   const [mpesaPhone, setMpesaPhone] = useState('');
 
+  // Calculate delivery cost based on location
+  const isInsideEldoret = formData.area !== 'Other (Outside Eldoret)' && formData.area !== 'Select Area';
+  const deliveryCost = isInsideEldoret ? 0 : DELIVERY_COST_OUTSIDE_ELDORET;
   const subtotal = getCartTotal();
-  const total = subtotal + DELIVERY_COST;
+  const total = subtotal + deliveryCost;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // Validate form
-    if (!formData.fullName || !formData.email || !formData.phone || !formData.address) {
+    if (!formData.fullName || !formData.email || !formData.phone) {
       toast.error('Please fill in all required fields');
+      return;
+    }
+
+    if (formData.area === 'Select Area') {
+      toast.error('Please select your delivery area');
+      return;
+    }
+
+    if (!formData.streetAddress.trim()) {
+      toast.error('Please provide specific location/street address');
       return;
     }
 
@@ -53,27 +92,36 @@ export function Checkout() {
     // Generate order ID
     const orderId = `PB-2026-${String(Math.floor(Math.random() * 100000)).padStart(5, '0')}`;
     
-    // Create order
-    const order: Order = {
-      id: orderId,
-      date: new Date().toISOString(),
-      items: cart,
-      subtotal,
-      delivery: DELIVERY_COST,
-      total,
-      status: 'Processing',
-      address: `${formData.address}, ${formData.city}`,
-    };
-
-    addOrder(order);
-    clearCart();
-
-    // Navigate to order confirmation
-    navigate(`/order/${orderId}`);
+    // Create complete address string
+    const fullAddress = `${formData.streetAddress}, ${formData.area}${formData.landmark ? ', Near ' + formData.landmark : ''}, Eldoret`;
     
-    toast.success('Order placed successfully!', {
-      description: `Order ID: ${orderId}`,
-    });
+    // Create order using StoreProvider
+    try {
+      await createOrder({
+        items: cart.map(item => ({
+          productId: item.product.id,
+          quantity: item.quantity,
+          color: item.color,
+          size: item.size,
+        })),
+        address: fullAddress,
+        customerName: formData.fullName,
+        customerEmail: formData.email,
+        customerPhone: formData.phone,
+        paymentMethod: paymentMethod === 'card' ? 'Card' : 'M-Pesa',
+      });
+      
+      clearCart();
+    } catch (error) {
+      toast.error('Failed to place order. Please try again.');
+      console.error('Error creating order:', error);
+      return;
+    }
+
+    toast.success('Order placed successfully!');
+    
+    // Navigate to dashboard after successful order
+    navigate('/dashboard');
   };
 
   if (cart.length === 0) {
@@ -151,57 +199,86 @@ export function Checkout() {
 
               {/* Delivery Address */}
               <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#F8C8DC]/10">
-                <h2 className="text-xl font-semibold text-gray-900 mb-6">
-                  Delivery Address
-                </h2>
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+                    <MapPin className="w-5 h-5 text-[#F8C8DC]" />
+                    Delivery Address
+                  </h2>
+                  {isInsideEldoret && (
+                    <span className="text-xs px-3 py-1 bg-green-100 text-green-700 rounded-full font-medium">
+                      ✓ Free Delivery
+                    </span>
+                  )}
+                </div>
 
                 <div className="space-y-4">
+                  {/* Area Selection */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Street Address *
+                      Select Your Area *
+                    </label>
+                    <select
+                      value={formData.area}
+                      onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F8C8DC] focus:border-transparent bg-white"
+                      required
+                    >
+                      {ELDORET_AREAS.map((area) => (
+                        <option key={area} value={area}>
+                          {area} {area === 'Other (Outside Eldoret)' ? '(KES 150 delivery fee)' : area === 'Select Area' ? '' : '(Free Delivery)'}
+                        </option>
+                      ))}
+                    </select>
+                    {isInsideEldoret && (
+                      <p className="mt-2 text-xs text-green-600 flex items-center gap-1">
+                        <Check className="w-3 h-3" /> Great! You qualify for FREE delivery within Eldoret
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Street Address */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Specific Location / Street Address *
                     </label>
                     <input
                       type="text"
                       required
-                      value={formData.address}
-                      onChange={(e) =>
-                        setFormData({ ...formData, address: e.target.value })
-                      }
+                      value={formData.streetAddress}
+                      onChange={(e) => setFormData({ ...formData, streetAddress: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F8C8DC] focus:border-transparent"
-                      placeholder="123 Rose Avenue"
+                      placeholder="e.g., House No. 123, Uganda Road or Mall Name & Shop Number"
+                    />
+                    <p className="mt-1 text-xs text-gray-500">Be as specific as possible for easy location</p>
+                  </div>
+
+                  {/* Landmark (Optional) */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Nearby Landmark <span className="text-gray-400">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.landmark}
+                      onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F8C8DC] focus:border-transparent"
+                      placeholder="e.g., Near Huduma Centre, Opposite Total Petrol Station"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        City *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.city}
-                        onChange={(e) =>
-                          setFormData({ ...formData, city: e.target.value })
-                        }
-                        className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F8C8DC] focus:border-transparent"
-                        placeholder="Nairobi"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Zip Code
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.zipCode}
-                        onChange={(e) =>
-                          setFormData({ ...formData, zipCode: e.target.value })
-                        }
-                        className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F8C8DC] focus:border-transparent"
-                        placeholder="00100"
-                      />
+                  {/* Info Box */}
+                  <div className="bg-blue-50 border-l-4 border-blue-400 p-4 rounded">
+                    <div className="flex gap-2">
+                      <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-sm text-blue-800 font-medium mb-1">Delivery Information:</p>
+                        <ul className="text-xs text-blue-700 space-y-1">
+                          <li>• <strong>Free delivery</strong> to all areas within Eldoret</li>
+                          <li>• <strong>KES 150 fee</strong> for locations outside Eldoret</li>
+                          <li>• Orders processed within 1-2 business days</li>
+                          <li>• Pickup available at: KeruBlush Stores, Eld Room 34, Opposite Huduma Center</li>
+                        </ul>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -346,7 +423,7 @@ export function Checkout() {
                           {item.color} • {item.size} • Qty: {item.quantity}
                         </p>
                         <p className="text-sm font-semibold text-[#F8C8DC] mt-1">
-                          ${(item.product.price * item.quantity).toFixed(2)}
+                          ${(item.product.sellingPrice * item.quantity).toFixed(2)}
                         </p>
                       </div>
                     </div>
@@ -356,16 +433,23 @@ export function Checkout() {
                 <div className="space-y-3 pt-4 border-t border-gray-200">
                   <div className="flex justify-between text-gray-600">
                     <span>Subtotal</span>
-                    <span className="font-semibold">${subtotal.toFixed(2)}</span>
+                    <span className="font-semibold">KES {subtotal.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between text-gray-600">
                     <span>Delivery</span>
-                    <span className="font-semibold">${DELIVERY_COST.toFixed(2)}</span>
+                    <span className={`font-semibold ${deliveryCost === 0 ? 'text-green-600' : ''}`}>
+                      {deliveryCost === 0 ? 'FREE' : `KES ${deliveryCost.toLocaleString()}`}
+                    </span>
                   </div>
                   <div className="flex justify-between text-lg font-bold text-gray-900 pt-3 border-t border-gray-200">
                     <span>Total</span>
-                    <span className="text-[#F8C8DC]">${total.toFixed(2)}</span>
+                    <span className="text-[#F8C8DC]">KES {total.toLocaleString()}</span>
                   </div>
+                  {deliveryCost === 0 && (
+                    <p className="text-xs text-green-600 mt-2 flex items-center gap-1">
+                      <Check className="w-3 h-3" /> You're saving KES {DELIVERY_COST_OUTSIDE_ELDORET.toLocaleString()} with free delivery!
+                    </p>
+                  )}
                 </div>
 
                 <button

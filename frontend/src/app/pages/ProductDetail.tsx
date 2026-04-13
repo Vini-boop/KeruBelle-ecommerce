@@ -1,25 +1,60 @@
-import { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router';
-import { products } from '../data';
-import { Size } from '../types';
-import { useCart } from '../CartContext';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useStore } from '../providers/StoreProvider';
+import { Size } from '../shared/types/types';
+import { useCart } from '../providers/CartProvider';
+import { useWishlist } from '../providers/WishlistProvider';
 import { ShoppingBag, Heart, Check, Star, Sparkles, ArrowLeft } from 'lucide-react';
-import { ProductCard } from '../components/ProductCard';
+import { ProductCard } from '../features/products/components/ProductCard';
 import { toast } from 'sonner';
+import { Product } from '../shared/types/types';
 
 export function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { addToCart, isInWishlist, addToWishlist, removeFromWishlist } = useCart();
+  const { addToCart } = useCart();
+  const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
+  const { products, loading, error } = useStore();
   
-  const product = products.find(p => p.id === id);
-  const relatedProducts = products.filter(p => 
+  const product = products.find((p: Product) => p.id === id);
+  const relatedProducts = products.filter((p: Product) => 
     p.id !== id && (p.type === product?.type || p.material === product?.material)
-  ).slice(0, 4);
+  ).slice(0, 4) as Product[];
 
   const [selectedColor, setSelectedColor] = useState(product?.colors[0] || '');
   const [selectedSize, setSelectedSize] = useState<Size>(product?.sizes[0] || 'Medium');
   const [quantity, setQuantity] = useState(1);
+
+  useEffect(() => {
+    if (product) {
+      setSelectedColor(product.colors[0] || '');
+      setSelectedSize(product.sizes[0] || 'Medium');
+    }
+  }, [product]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">Loading...</h2>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-red-600 mb-4">Error: {error}</h2>
+          <Link to="/shop" className="text-[#F8C8DC] hover:text-[#D4A5B8] transition-colors">
+            Return to Shop
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -27,8 +62,8 @@ export function ProductDetail() {
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-800 mb-4">Product not found</h2>
           <Link to="/shop" className="text-[#F8C8DC] hover:text-[#D4A5B8] transition-colors">
-                Return to Shop
-              </Link>
+            Return to Shop
+          </Link>
         </div>
       </div>
     );
@@ -139,8 +174,13 @@ export function ProductDetail() {
 
             <div className="flex items-center gap-4 mb-6">
               <span className="text-3xl font-bold text-[#F8C8DC]">
-                ${product.price}
+                ${product.sellingPrice}
               </span>
+              {product.discountPrice && (
+                <span className="text-xl text-gray-500 line-through">
+                  ${product.discountPrice}
+                </span>
+              )}
               <div className="flex gap-2">
                 <span className="bg-[#FFF5F9] text-sm px-3 py-1 rounded-full text-gray-700">
                   {product.type}
@@ -161,7 +201,7 @@ export function ProductDetail() {
                 Color: <span className="text-[#F8C8DC]">{selectedColor}</span>
               </label>
               <div className="flex flex-wrap gap-3">
-                {product.colors.map(color => (
+                {product.colors.map((color: string) => (
                   <button
                     key={color}
                     onClick={() => setSelectedColor(color)}
@@ -188,7 +228,7 @@ export function ProductDetail() {
                 Size: <span className="text-[#F8C8DC]">{selectedSize}</span>
               </label>
               <div className="flex flex-wrap gap-3">
-                {product.sizes.map(size => (
+                {product.sizes.map((size: Size) => (
                   <button
                     key={size}
                     onClick={() => setSelectedSize(size)}
@@ -227,7 +267,7 @@ export function ProductDetail() {
                 </div>
                 <span className="text-sm text-gray-600">
                   Total: <span className="font-semibold text-[#F8C8DC]">
-                    ${(product.price * quantity).toFixed(2)}
+                    ${((product.discountPrice || product.sellingPrice) * quantity).toFixed(2)}
                   </span>
                 </span>
               </div>
@@ -292,7 +332,7 @@ export function ProductDetail() {
               You May Also Like
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {relatedProducts.map(product => (
+              {relatedProducts.map((product: Product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>

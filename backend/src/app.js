@@ -11,6 +11,7 @@ dotenv.config();
 
 // Import routes
 const authRoutes = require('./routes/auth');
+const passwordRoutes = require('./routes/password');
 const productRoutes = require('./routes/products');
 const orderRoutes = require('./routes/orders');
 const customerRoutes = require('./routes/customers');
@@ -22,6 +23,13 @@ const addressRoutes = require('./routes/addresses');
 
 // Import database
 const db = require('./config/db');
+
+// Import and start scheduler
+try {
+  require('./scheduler');
+} catch (error) {
+  console.error('Failed to start scheduler:', error.message);
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -59,6 +67,7 @@ app.get('/api/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/password', passwordRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);

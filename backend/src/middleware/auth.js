@@ -1,7 +1,8 @@
 const { verifyToken } = require('../services/authService');
+const db = require('../config/db');
 
 // Authentication middleware
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   // Get token from header
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
@@ -18,9 +19,37 @@ function authenticateToken(req, res, next) {
       error: 'Invalid or expired token' 
     });
   }
-  
-  req.user = decoded;
-  next();
+
+  // Check if user's email is verified (except for admin users who bypass verification)
+  try {
+    const userResult = await db.query(
+      'SELECT email_verified, role FROM users WHERE id = $1', 
+      [decoded.userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(401).json({ 
+        error: 'User not found' 
+      });
+    }
+
+    const user = userResult.rows[0];
+
+    // Only check email verification for non-admin users
+    if (user.role !== 'admin' && !user.email_verified) {
+      return res.status(403).json({ 
+        error: 'Email not verified. Please verify your email first.'
+      });
+    }
+
+    req.user = decoded;
+    next();
+  } catch (dbError) {
+    console.error('Database error in auth middleware:', dbError);
+    return res.status(500).json({ 
+      error: 'Internal server error' 
+    });
+  }
 }
 
 // Role-based authorization middleware

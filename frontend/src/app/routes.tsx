@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter } from 'react-router-dom';
 import { Home } from './features/products/pages/Home';
 import { Shop } from './features/products/pages/Shop';
 import { ProductDetail } from './features/products/pages/ProductDetail';
@@ -15,6 +15,10 @@ import { Toaster } from './components/ui/sonner';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
+import { EmailVerification } from './pages/EmailVerification';
+import { VerifyCode } from './pages/VerifyCode';
+import { ForgotPassword } from './pages/ForgotPassword';
+import { ResetPassword } from './pages/ResetPassword';
 
 // Admin imports
 import { AdminLayout } from './features/admin/components/AdminLayout';
@@ -144,6 +148,40 @@ export const router = createBrowserRouter([
     element: (
       <Layout>
         <Register />
+      </Layout>
+    ),
+  },
+  {
+    path: '/verify-email',
+    element: (
+      <Layout>
+        <EmailVerification />
+      </Layout>
+    ),
+  },
+  {
+    path: '/verify-code',
+    element: (
+      <Layout>
+        <VerifyCode />
+      </Layout>
+    ),
+  },
+  {
+    path: '/forgot-password',
+    element: (
+      <Layout>
+        <ForgotPassword />
+      </Layout>
+    ),
+  },
+  {
+    path: '/reset-password',
+    element: (
+      <Layout>
+        <ProtectedRoute>
+          <ResetPassword />
+        </ProtectedRoute>
       </Layout>
     ),
   },

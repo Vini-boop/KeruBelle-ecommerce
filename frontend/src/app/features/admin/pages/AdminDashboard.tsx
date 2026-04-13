@@ -1,5 +1,5 @@
 import { useStore } from '../../../providers/StoreProvider';
-import { TrendingUp, Package, ShoppingCart, Users, DollarSign, AlertTriangle } from 'lucide-react';
+import { TrendingUp, Package, ShoppingCart, Users, DollarSign, AlertTriangle, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 
 export function AdminDashboard() {
     const store = useStore();
@@ -10,12 +10,12 @@ export function AdminDashboard() {
     const paymentBreakdown = store.getPaymentMethodBreakdown();
 
     const summaryCards = [
-        { label: 'Total Revenue', value: `KES ${(summary.totalRevenue || 0).toLocaleString()}`, icon: DollarSign, color: 'from-green-400 to-green-600' },
-        { label: 'Total Orders', value: (summary.totalOrders || 0).toString(), icon: ShoppingCart, color: 'from-blue-400 to-blue-600' },
-        { label: 'Total Products', value: (summary.totalProducts || 0).toString(), icon: Package, color: 'from-purple-400 to-purple-600' },
-        { label: 'Total Customers', value: (summary.totalCustomers || 0).toString(), icon: Users, color: 'from-pink-400 to-pink-600' },
-        { label: 'Net Profit', value: `KES ${(summary.netProfit || 0).toLocaleString()}`, icon: TrendingUp, color: 'from-emerald-400 to-emerald-600' },
-        { label: 'Pending Payments', value: `KES ${(summary.pendingPayments || 0).toLocaleString()}`, icon: AlertTriangle, color: 'from-amber-400 to-amber-600' },
+        { label: 'Total Revenue', value: `KES ${(summary.totalRevenue || 0).toLocaleString()}`, icon: DollarSign, color: 'from-green-400 to-green-600', trend: '+12%' },
+        { label: 'Total Orders', value: (summary.totalOrders || 0).toString(), icon: ShoppingCart, color: 'from-blue-400 to-blue-600', trend: '+8%' },
+        { label: 'Total Products', value: (summary.totalProducts || 0).toString(), icon: Package, color: 'from-purple-400 to-purple-600', trend: '+5%' },
+        { label: 'Total Customers', value: (summary.totalCustomers || 0).toString(), icon: Users, color: 'from-pink-400 to-pink-600', trend: '+15%' },
+        { label: 'Net Profit', value: `KES ${(summary.netProfit || 0).toLocaleString()}`, icon: TrendingUp, color: 'from-emerald-400 to-emerald-600', trend: '+18%' },
+        { label: 'Pending Payments', value: `KES ${(summary.pendingPayments || 0).toLocaleString()}`, icon: AlertTriangle, color: 'from-amber-400 to-amber-600', trend: '-3%' },
     ];
 
     return (
@@ -26,18 +26,25 @@ export function AdminDashboard() {
             </div>
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {summaryCards.map((card, idx) => {
                     const Icon = card.icon;
+                    const isPositive = card.trend?.startsWith('+');
                     return (
-                        <div key={idx} className="bg-white rounded-xl p-5 shadow-sm border border-[#F8C8DC]/10 hover:shadow-md transition-shadow">
+                        <div key={idx} className="bg-white rounded-xl p-5 shadow-sm border border-[#F8C8DC]/10 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer group">
                             <div className="flex items-center justify-between mb-3">
-                                <span className="text-sm text-gray-500">{card.label}</span>
-                                <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${card.color} flex items-center justify-center`}>
-                                    <Icon className="w-5 h-5 text-white" />
+                                <span className="text-sm text-gray-500 font-medium">{card.label}</span>
+                                <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${card.color} flex items-center justify-center group-hover:scale-110 group-hover:rotate-6 transition-all duration-300 shadow-lg`}>
+                                    <Icon className="w-6 h-6 text-white" />
                                 </div>
                             </div>
-                            <p className="text-2xl font-bold text-gray-800">{card.value}</p>
+                            <p className="text-2xl font-bold text-gray-800 mb-2">{card.value}</p>
+                            {card.trend && (
+                                <div className={`flex items-center gap-1 text-xs font-semibold ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
+                                    {isPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                                    <span>{card.trend} from last month</span>
+                                </div>
+                            )}
                         </div>
                     );
                 })}

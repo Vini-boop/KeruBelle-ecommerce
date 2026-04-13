@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
     LayoutDashboard, Package, PlusCircle, ShoppingCart, Users, Warehouse,
     CreditCard, BarChart3, Tag, Receipt, Settings, Search, Bell, DollarSign,
@@ -25,7 +26,7 @@ const sidebarItems = [
 export function AdminLayout() {
     const location = useLocation();
     const navigate = useNavigate();
-    const { logout } = useAuth();
+    const { logout, user } = useAuth();
     const [collapsed, setCollapsed] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [bellOpen, setBellOpen] = useState(false);
@@ -229,9 +230,9 @@ export function AdminLayout() {
                             className="flex items-center gap-2 pl-2 sm:pl-4 border-l border-gray-200 px-3 py-1 rounded-md hover:bg-[#F8C8DC]/10 transition-colors"
                         >
                             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F8C8DC] to-[#D4A5B8] flex items-center justify-center text-white text-sm font-semibold">
-                                AD
+                                {user?.fullName ? user.fullName.split(' ').map(n => n[0]).join('').toUpperCase() : 'AD'}
                             </div>
-                            <span className="text-sm font-medium text-gray-700 hidden sm:inline">Admin</span>
+                            <span className="text-sm font-medium text-gray-700 hidden sm:inline">{user?.fullName || 'Admin'}</span>
                         </button>
 
                         {accountOpen && (

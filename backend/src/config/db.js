@@ -10,7 +10,7 @@ const config = process.env.DATABASE_URL
       connectionString: process.env.DATABASE_URL,
       max: 20,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 10000, // Increased timeout for cloud databases
+      connectionTimeoutMillis: 30000, // Increased timeout for cloud databases
       ssl: {
         rejectUnauthorized: false // Required for many cloud providers
       }
@@ -23,7 +23,7 @@ const config = process.env.DATABASE_URL
       password: process.env.DB_PASSWORD || 'postgres',
       max: 20,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 2000,
+      connectionTimeoutMillis: 10000, // 10 seconds timeout
     };
 
 // Log connection method being used
@@ -42,9 +42,13 @@ const pool = new Pool(config);
 // Test database connection
 pool.query('SELECT NOW()', (err, res) => {
   if (err) {
-    console.error('Database connection error:', err.stack);
+    console.error('❌ Database connection error:', err.message);
+    console.error('   Please check:');
+    console.error('   1. PostgreSQL is running');
+    console.error('   2. Database credentials are correct');
+    console.error('   3. Network connectivity');
   } else {
-    console.log('Database connected successfully at:', res.rows[0].now);
+    console.log('✅ Database connected successfully at:', res.rows[0].now);
   }
 });
 

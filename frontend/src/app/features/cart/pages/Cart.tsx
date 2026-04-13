@@ -1,5 +1,5 @@
 import { useCart } from '../../../providers/CartProvider';
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import { Size } from '../../../shared/types/types';
 import { useState } from 'react';
 import { Trash2, Minus, Plus, Tag, Truck } from 'lucide-react';

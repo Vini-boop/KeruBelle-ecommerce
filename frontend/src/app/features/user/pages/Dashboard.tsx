@@ -1,8 +1,8 @@
-import { Link } from 'react-router';
-import { useCart } from '../../../providers/CartProvider';
+import { Link } from 'react-router-dom';
+import { useStore } from '../../../providers/StoreProvider';
 
 export function Dashboard() {
-  const { orders } = useCart();
+  const { orders } = useStore();
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -36,7 +36,7 @@ export function Dashboard() {
         
         {orders.length > 0 ? (
           <div className="space-y-4">
-            {orders.slice(0, 3).map((order, index) => (
+            {orders.slice(0, 3).map((order: any, index: number) => (
               <Link key={index} to={`/order/${order.id}`}>
                 <div className="flex justify-between items-center p-4 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors">
                   <div>

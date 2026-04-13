@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import { Product } from '../../../shared/types/types';
 import { Heart, Star } from 'lucide-react';
 import { useWishlist } from '../../../providers/WishlistProvider';

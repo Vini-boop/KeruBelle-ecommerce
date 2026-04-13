@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const {
   registerUser,
   loginUser,
@@ -6,10 +7,25 @@ const {
   getAllUsers,
   updateUser,
   deleteUser,
-  changePassword
+  changePassword,
+  verifyEmailToken,
+  resendVerificationEmail,
+  getVerificationTokenByEmail  // Import the new function
 } = require('../services/authService');
 const { authenticateToken, adminOnly, staffOrAdmin } = require('../middleware/auth');
 const { asyncHandler } = require('../middleware/errorHandler');
+const db = require('../config/db');
+
+// Rate limiting for resend verification
+const resendVerificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // Limit each IP to 5 requests per windowMs
+  message: {
+    error: 'Too many verification requests, please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 const router = express.Router();
 
@@ -31,10 +47,165 @@ router.post('/register', asyncHandler(async (req, res) => {
   const result = await registerUser({ fullName, email, phone, password, role: safeRole });
 
   res.status(201).json({
-    message: 'User registered successfully',
+    message: result.message,
     user: result.user,
-    token: result.token
+    token: result.token,
+    requiresEmailVerification: result.user.role !== 'admin' // Admins don't require email verification
   });
+}));
+
+// POST /api/auth/verify-email - Verify email with token
+router.post('/verify-email', asyncHandler(async (req, res) => {
+  const { token } = req.body;
+
+  if (!token) {
+    return res.status(400).json({
+      error: 'Verification token is required'
+    });
+  }
+
+  try {
+    const result = await verifyEmailToken(token);
+    res.json({
+      message: result.message,
+      success: true,
+      user: result.user
+    });
+  } catch (err) {
+    const statusCode = err.statusCode || 400;
+    res.status(statusCode).json({
+      error: err.message,
+      code: err.code
+    });
+  }
+}));
+
+// POST /api/auth/verify-otp - Verify email with 6-digit OTP code
+router.post('/verify-otp', asyncHandler(async (req, res) => {
+  const { email, otp } = req.body;
+
+  if (!email || !otp) {
+    return res.status(400).json({
+      error: 'Email and OTP code are required'
+    });
+  }
+
+  try {
+    // Find user by email
+    const result = await db.query(
+      `SELECT id, full_name, email, email_verification_token as otp_code, email_verification_token_expires as otp_expires, email_verified
+       FROM users 
+       WHERE email = $1`,
+      [email]
+    );
+
+    if (result.rows.length === 0) {
+      const error = new Error('User not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const user = result.rows[0];
+
+    // Check if already verified
+    if (user.email_verified) {
+      return res.json({
+        message: 'Email already verified. You can log in.',
+        success: true,
+        user: { id: user.id, email: user.email, fullName: user.full_name }
+      });
+    }
+
+    // Check if OTP matches (stored in email_verification_token field)
+    if (user.otp_code !== otp) {
+      const error = new Error('Invalid OTP code. Please try again.');
+      error.statusCode = 400;
+      error.code = 'INVALID_OTP';
+      throw error;
+    }
+
+    // Check if OTP has expired (15 minutes)
+    if (new Date(user.otp_expires) < new Date()) {
+      const error = new Error('OTP code has expired. Please request a new one.');
+      error.statusCode = 400;
+      error.code = 'OTP_EXPIRED';
+      throw error;
+    }
+
+    // Mark email as verified
+    await db.query(
+      `UPDATE users 
+       SET email_verified = true, email_verification_token = NULL, email_verification_token_expires = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [user.id]
+    );
+
+    // Send welcome email
+    const { sendWelcomeEmail } = require('../services/emailService');
+    try {
+      await sendWelcomeEmail(user.email, user.full_name);
+    } catch (emailError) {
+      console.error('Warning: Could not send welcome email:', emailError.message);
+    }
+
+    res.json({
+      message: '✅ Email verified successfully! You can now log in.',
+      success: true,
+      user: { id: user.id, email: user.email, fullName: user.full_name }
+    });
+  } catch (err) {
+    const statusCode = err.statusCode || 500;
+    res.status(statusCode).json({
+      error: err.message,
+      code: err.code
+    });
+  }
+}));
+
+// POST /api/auth/resend-verification - Resend verification email
+router.post('/resend-verification', resendVerificationLimiter, asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({
+      error: 'Email is required'
+    });
+  }
+
+  try {
+    const result = await resendVerificationEmail(email);
+    res.json(result);
+  } catch (err) {
+    const statusCode = err.statusCode || 400;
+    res.status(statusCode).json({
+      error: err.message
+    });
+  }
+}));
+
+// GET /api/auth/verification-token - Get verification token by email (for manual verification)
+router.get('/verification-token', asyncHandler(async (req, res) => {
+  const { email } = req.query;
+
+  if (!email) {
+    return res.status(400).json({
+      error: 'Email is required'
+    });
+  }
+
+  try {
+    const token = await getVerificationTokenByEmail(email);
+    res.json({
+      success: true,
+      token: token,
+      message: 'Verification token retrieved successfully'
+    });
+  } catch (err) {
+    const statusCode = err.statusCode || 400;
+    res.status(statusCode).json({
+      error: err.message
+    });
+  }
 }));
 
 // POST /api/auth/login - Login user
@@ -52,6 +223,10 @@ router.post('/login', asyncHandler(async (req, res) => {
   try {
     const result = await loginUser(email, password);
 
+    // Check if user logged in with temporary password (needs password reset)
+    const { needsPasswordReset } = require('../services/forgotPasswordService');
+    const requiresPasswordReset = await needsPasswordReset(result.user.id);
+
     // Set HttpOnly cookie for better security
     res.cookie('token', result.token, {
       httpOnly: true,
@@ -63,13 +238,14 @@ router.post('/login', asyncHandler(async (req, res) => {
     res.json({
       message: 'Login successful',
       user: result.user,
-      token: result.token
+      token: result.token,
+      requiresPasswordReset: requiresPasswordReset
     });
   } catch (err) {
     // Handle authentication errors
     const statusCode = err.statusCode || 500;
     const errorMessage = err.message || 'Login failed';
-    
+
     res.status(statusCode).json({
       error: errorMessage,
       message: errorMessage
@@ -159,6 +335,34 @@ router.put('/users/:id', authenticateToken, adminOnly, asyncHandler(async (req, 
   res.json({
     message: 'User updated successfully',
     user: result
+  });
+}));
+
+// POST /api/auth/admin-register - Admin only registration (allows creating admin/staff accounts)
+router.post('/admin-register', authenticateToken, adminOnly, asyncHandler(async (req, res) => {
+  const { fullName, email, phone, password, role = 'customer' } = req.body;
+
+  // Validate required fields
+  if (!fullName || !email || !password) {
+    return res.status(400).json({
+      error: 'Full name, email, and password are required'
+    });
+  }
+
+  // Validate role
+  if (!['admin', 'staff', 'customer'].includes(role)) {
+    return res.status(400).json({
+      error: 'Invalid role. Must be admin, staff, or customer.'
+    });
+  }
+
+  const result = await registerUser({ fullName, email, phone, password, role });
+
+  res.status(201).json({
+    message: result.message,
+    user: result.user,
+    token: result.token,
+    requiresEmailVerification: result.user.role !== 'admin' // Admins don't require email verification
   });
 }));
 

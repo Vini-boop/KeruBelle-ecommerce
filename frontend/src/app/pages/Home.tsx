@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import { products } from '../lib/services/data';
 import { ProductCard } from '../features/products/components/ProductCard';
 import { Sparkles, Shield, Gift, Truck, ArrowRight } from 'lucide-react';

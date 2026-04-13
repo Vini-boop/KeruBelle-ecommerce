@@ -1,4 +1,5 @@
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ShoppingBag, Heart, User, Menu, X } from 'lucide-react';
 import { useCart } from '../../providers/CartProvider';
 import { useWishlist } from '../../providers/WishlistProvider';
@@ -121,9 +122,9 @@ export function Header() {
                   className="flex items-center gap-2 px-3 py-1 rounded-md hover:bg-[#F8C8DC]/10 transition-colors"
                 >
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F8C8DC] to-[#D4A5B8] flex items-center justify-center text-white font-semibold text-sm">
-                    {user.fullName ? user.fullName.split(' ').map(n => n[0]).join('') : 'U'}
+                    {user.name ? user.name.split(' ').map(n => n[0]).join('').toUpperCase() : 'U'}
                   </div>
-                  <span className="text-sm text-gray-700">{user.fullName || user.email}</span>
+                  <span className="text-sm text-gray-700">{user.name || 'User'}</span>
                 </button>
                 {/* Dropdown */}
                 {accountOpen && (

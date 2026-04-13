@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Upload, X, DollarSign, CheckCircle } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from 'react-router-dom';
 import { useStore } from '../../../providers/StoreProvider';
 import { toast } from 'sonner';
 import { BagType, Material, Size } from '../../../shared/types/types';

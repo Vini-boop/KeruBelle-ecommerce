@@ -1,5 +1,6 @@
-import { Link, useNavigate } from 'react-router';
-import { useCart } from '../CartContext';
+import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useCart } from '../providers/CartProvider';
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight } from 'lucide-react';
 
 const DELIVERY_COST = 15;
@@ -121,10 +122,10 @@ export function Cart() {
                         {/* Price */}
                         <div className="hidden sm:block">
                           <p className="font-semibold text-[#F8C8DC]">
-                            ${(item.product.price * item.quantity).toFixed(2)}
+                            ${((item.product.discountPrice || item.product.sellingPrice) * item.quantity).toFixed(2)}
                           </p>
                           <p className="text-xs text-gray-500">
-                            ${item.product.price} each
+                            ${item.product.discountPrice || item.product.sellingPrice} each
                           </p>
                         </div>
                       </div>
@@ -143,10 +144,10 @@ export function Cart() {
                     {/* Mobile Price */}
                     <div className="sm:hidden mt-3">
                       <p className="font-semibold text-[#F8C8DC]">
-                        ${(item.product.price * item.quantity).toFixed(2)}
+                        ${((item.product.discountPrice || item.product.sellingPrice) * item.quantity).toFixed(2)}
                       </p>
                       <p className="text-xs text-gray-500">
-                        ${item.product.price} each
+                        ${item.product.discountPrice || item.product.sellingPrice} each
                       </p>
                     </div>
                   </div>

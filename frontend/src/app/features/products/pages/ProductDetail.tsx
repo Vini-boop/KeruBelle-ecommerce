@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../../../providers/CartProvider';
 import { useWishlist } from '../../../providers/WishlistProvider';
 import { useStore } from '../../../providers/StoreProvider';

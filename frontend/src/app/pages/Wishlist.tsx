@@ -1,9 +1,9 @@
-import { Link } from 'react-router';
-import { useCart } from '../CartContext';
+import { Link } from 'react-router-dom';
+import { useWishlist } from '../providers/WishlistProvider';
 import { Heart, ShoppingBag, Trash2 } from 'lucide-react';
 
 export function Wishlist() {
-  const { wishlist, removeFromWishlist } = useCart();
+  const { wishlist, removeFromWishlist } = useWishlist();
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-[#FFF5F9] py-8">
@@ -19,7 +19,7 @@ export function Wishlist() {
 
         {wishlist.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {wishlist.map(item => (
+            {wishlist.map((item: any) => (
               <div
                 key={item.product.id}
                 className="group relative bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-[#F8C8DC]/10"

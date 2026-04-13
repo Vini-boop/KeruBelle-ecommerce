@@ -69,7 +69,7 @@ router.get('/', authenticateToken, staffOrAdmin, asyncHandler(async (req, res) =
   query += ' ORDER BY o.created_at DESC';
 
   const result = await db.query(query, params);
-  
+
   // Fetch items for each order
   const ordersWithItems = await Promise.all(
     result.rows.map(async (order) => {
@@ -80,7 +80,7 @@ router.get('/', authenticateToken, staffOrAdmin, asyncHandler(async (req, res) =
       return transformOrder(order, itemsResult.rows);
     })
   );
-  
+
   res.json(ordersWithItems);
 }));
 
@@ -185,7 +185,58 @@ router.post('/', authenticateToken, asyncHandler(async (req, res) => {
     const finalOrder = await db.query('SELECT * FROM orders WHERE id = $1', [order.id]);
     const orderItems = await db.query('SELECT * FROM order_items WHERE order_id = $1', [order.id]);
 
-    res.status(201).json(transformOrder(finalOrder.rows[0], orderItems.rows));
+    const completeOrder = transformOrder(finalOrder.rows[0], orderItems.rows);
+
+    // Send order confirmation email to customer
+    try {
+      const { sendOrderConfirmationEmail } = require('../services/emailService');
+      await sendOrderConfirmationEmail(
+        customerEmail,
+        customerName,
+        order.id,
+        orderItems.rows,
+        total,
+        'Processing'
+      );
+    } catch (emailError) {
+      console.error('Warning: Could not send order confirmation email:', emailError.message);
+    }
+
+    // Send notification to admin
+    try {
+      const { sendNewOrderNotificationToAdmin } = require('../services/emailService');
+
+      // Get admin emails from database
+      const adminResult = await db.query(
+        'SELECT email FROM users WHERE role = $1 AND is_active = true',
+        ['admin']
+      );
+
+      if (adminResult.rows.length > 0) {
+        // Send to all active admins
+        const adminPromises = adminResult.rows.map(admin =>
+          sendNewOrderNotificationToAdmin(
+            admin.email,
+            customerName,
+            customerEmail,
+            customerPhone,
+            address,
+            paymentMethod,
+            order.id,
+            total,
+            discount || 0,
+            delivery || 0,
+            orderItems.rows
+          )
+        );
+
+        await Promise.all(adminPromises);
+      }
+    } catch (adminEmailError) {
+      console.error('Warning: Could not send admin notification:', adminEmailError.message);
+    }
+
+    res.status(201).json(completeOrder);
 
   } catch (error) {
     await client.query('ROLLBACK');
